@@ -1,0 +1,17 @@
+{
+  "name": "VibeAI Router",
+  "short_name": "VibeAI",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23111116'/%3E%3Ccircle cx='96' cy='96' r='52' fill='none' stroke='%238b5cf6' stroke-width='14'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2338bdf8'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VibeAI">
+  <title>VibeAI Router</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <!-- Боковая панель чатов -->
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>чаты</span>
+      <button id="newChatBtn" class="icon-btn" title="новый чат">+</button>
+    </div>
+    <div id="chatList" class="chat-list"></div>
+    <div class="sidebar-footer">
+      <button id="clearChatsBtn" class="danger-btn">очистить всё</button>
+    </div>
+  </aside>
+  <div id="sidebarOverlay" class="overlay hidden"></div>
+
+  <!-- Основной экран -->
+  <div class="app">
+    <header class="topbar glass">
+      <button id="menuBtn" class="icon-btn" aria-label="меню">☰</button>
+      <div class="title-wrap">
+        <span class="app-title">VibeAI</span>
+        <select id="modeSelect" class="mode-select" title="режим роутера">
+          <option value="auto">⚡ авто-роутер</option>
+          <option value="simple">💬 simple</option>
+          <option value="code">💻 code</option>
+          <option value="reasoning">🧠 reasoning</option>
+          <option value="long">📄 long</option>
+          <option value="vision">👁️ vision</option>
+        </select>
+      </div>
+      <button id="settingsBtn" class="icon-btn" aria-label="настройки">⚙️</button>
+    </header>
+
+    <main id="messages" class="messages">
+      <div id="emptyState" class="empty-state">
+        <div class="logo-orb"></div>
+        <h2>vibeai router</h2>
+        <p>жми ⚙️ сверху, вбивай ключи (groq / openrouter / google) и пиши чё надо — модель подберётся сама</p>
+      </div>
+    </main>
+
+    <footer class="composer-wrap">
+      <div id="imagePreviewWrap" class="image-preview hidden">
+        <img id="imagePreview" alt="превью">
+        <button id="removeImageBtn" class="remove-img" aria-label="удалить">×</button>
+      </div>
+
+      <div class="composer glass">
+        <input type="file" id="imageInput" accept="image/*" hidden>
+        <button id="attachBtn" class="icon-btn" title="прикрепить фото">📎</button>
+        <textarea id="promptInput" rows="1" placeholder="спрашивай чё угодно..."></textarea>
+        <button id="sendBtn" class="send-btn" title="отправить">↑</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Модалка настроек -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h3>настройки и ключи</h3>
+        <button id="closeSettingsBtn" class="icon-btn">×</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span>Groq API Key (быстрый роутер + gpt-oss)</span>
+          <input type="password" id="groqKey" placeholder="gsk_..." autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>OpenRouter API Key (фри-имбы + фоллбэк)</span>
+          <input type="password" id="openrouterKey" placeholder="sk-or-v1-..." autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>Google AI Studio Key (Gemini)</span>
+          <input type="password" id="googleKey" placeholder="AIza..." autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>системный промпт (по желанию)</span>
+          <textarea id="systemPrompt" rows="2" placeholder="например: отвечай кратко и по делу на русском"></textarea>
+        </label>
+
+        <label class="toggle-field">
+          <input type="checkbox" id="useAiRouter" checked>
+          <span>умный ии-классификатор (иначе только эвристика)</span>
+        </label>
+
+        <p class="hint">ключи лежат только локально в твоём браузере (localStorage) и никуда на сторону не сливаются.</p>
+      </div>
+
+      <div class="modal-footer">
+        <button id="saveSettingsBtn" class="primary-btn">сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./router.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
