@@ -1,7 +1,4 @@
 window.VibeRouter = (() => {
-  const DEFAULT_GIGACHAT_URL = 'https://api.giga.chat/v1/chat/completions';
-  const DEFAULT_GIGACHAT_OAUTH = 'https://ngw.devices.sberbank.ru:9443/api/v2/oauth';
-
   const PROVIDERS = {
     groq: {
       name: 'Groq',
@@ -25,17 +22,15 @@ window.VibeRouter = (() => {
     },
     gigachat: {
       name: 'GigaChat',
-      url: DEFAULT_GIGACHAT_URL,
-      oauthUrl: DEFAULT_GIGACHAT_OAUTH,
-      headers: (token) => ({
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
+      url: 'https://api.aistudio.giga.chat/v1/chat/completions',
+      headers: (key) => ({
+        Authorization: `Bearer ${key.replace(/^bearer\s+/i, '').trim()}`,
+        'Content-Type': 'application/json'
       })
     }
   };
 
-  // Каталог всех доступных моделей по провайдерам (для ручного выбора и роутера)
+  // Каталог доступных моделей по провайдерам
   const MODEL_CATALOG = {
     groq: [
       { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B' },
@@ -69,47 +64,46 @@ window.VibeRouter = (() => {
       { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
     ],
     gigachat: [
-      { id: 'GigaChat-2-Max', label: 'GigaChat 2 Max (флагман)' },
-      { id: 'GigaChat-2-Pro', label: 'GigaChat 2 Pro' },
-      { id: 'GigaChat-2', label: 'GigaChat 2 (быстрая)' },
-      { id: 'GigaChat-Max', label: 'GigaChat Max' },
-      { id: 'GigaChat-Pro', label: 'GigaChat Pro' },
-      { id: 'GigaChat', label: 'GigaChat (базовая)' }
+      { id: 'GigaChat-4-708B-A41B', label: 'GigaChat 4 708B (умная)' },
+      { id: 'GigaChat-4-37B-A4B', label: 'GigaChat 4 37B (быстрая)' }
     ]
   };
 
-  // Улучшенные цепочки фоллбэк-моделей по категориям
+  // Цепочки фоллбэк-моделей по категориям
   const CHAINS = {
     simple: [
       { provider: 'groq', model: 'openai/gpt-oss-20b' },
+      { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'google', model: 'gemini-3.5-flash-lite' },
       { provider: 'groq', model: 'llama-3.1-8b-instant' },
-      { provider: 'gigachat', model: 'GigaChat-2' },
       { provider: 'openrouter', model: 'openrouter/free' }
     ],
     code: [
       { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
       { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'gigachat', model: 'GigaChat-4-708B-A41B' },
+      { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'openrouter', model: 'qwen/qwen-2.5-coder-32b-instruct:free' },
       { provider: 'openrouter', model: 'recursive/flint-v1.1:free' },
       { provider: 'google', model: 'gemini-3.8-flash' },
-      { provider: 'gigachat', model: 'GigaChat-2-Pro' },
       { provider: 'openrouter', model: 'openrouter/free' }
     ],
     reasoning: [
       { provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+      { provider: 'gigachat', model: 'GigaChat-4-708B-A41B' },
       { provider: 'google', model: 'gemini-3.1-pro-preview' },
       { provider: 'groq', model: 'deepseek-r1-distill-llama-70b' },
       { provider: 'groq', model: 'openai/gpt-oss-120b' },
       { provider: 'google', model: 'gemini-2.5-pro' },
-      { provider: 'gigachat', model: 'GigaChat-2-Max' },
+      { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'openrouter', model: 'openrouter/free' }
     ],
     long: [
       { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
       { provider: 'google', model: 'gemini-3.8-flash' },
+      { provider: 'gigachat', model: 'GigaChat-4-708B-A41B' },
       { provider: 'google', model: 'gemini-2.5-flash' },
-      { provider: 'gigachat', model: 'GigaChat-2-Max' },
+      { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'openrouter', model: 'openrouter/free' }
     ],
     vision: [
@@ -123,93 +117,18 @@ window.VibeRouter = (() => {
 
   const CLASSIFIERS = [
     { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
     { provider: 'google', model: 'gemini-3.5-flash-lite' },
     { provider: 'groq', model: 'llama-3.1-8b-instant' },
-    { provider: 'gigachat', model: 'GigaChat-2' },
     { provider: 'openrouter', model: 'openrouter/free' }
   ];
 
-  // Таймауты (увеличены для стабильности, особенно для изображений)
   const TIMEOUTS = {
-    oauth: 20000,
     classifier: 12000,
     firstByte: 45000,
     firstByteVision: 90000,
     streamIdle: 60000
   };
-
-  // Кэш OAuth-токена GigaChat в памяти
-  let gigaTokenCache = { authKey: '', scope: '', token: '', expiresAt: 0 };
-
-  function makeRqUID() {
-    if (crypto?.randomUUID) return crypto.randomUUID();
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
-  }
-
-  async function resolveGigaChatToken(settings) {
-    const rawKey = (settings.keys?.gigachat || '').trim();
-    if (!rawKey) throw new Error('не задан ключ GigaChat');
-
-    // Если пользователь вставил уже готовый Bearer / JWT access_token
-    if (rawKey.startsWith('eyJ') || rawKey.toLowerCase().startsWith('bearer ')) {
-      return rawKey.replace(/^bearer\s+/i, '').trim();
-    }
-
-    const scope = settings.gigachatScope || 'GIGACHAT_API_PERS';
-    const now = Date.now();
-    if (
-      gigaTokenCache.token &&
-      gigaTokenCache.authKey === rawKey &&
-      gigaTokenCache.scope === scope &&
-      gigaTokenCache.expiresAt > now + 30000
-    ) {
-      return gigaTokenCache.token;
-    }
-
-    const oauthUrl = (settings.gigachatOAuthUrl || DEFAULT_GIGACHAT_OAUTH).trim();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUTS.oauth);
-
-    try {
-      const res = await fetch(oauthUrl, {
-        method: 'POST',
-        signal: ctrl.signal,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-          RqUID: makeRqUID(),
-          Authorization: rawKey.toLowerCase().startsWith('basic ') ? rawKey : `Basic ${rawKey}`
-        },
-        body: `scope=${encodeURIComponent(scope)}`
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(`OAuth ${res.status} ${errText.slice(0, 120)}`);
-      }
-      const data = await res.json();
-      if (!data.access_token) throw new Error('OAuth не вернул access_token');
-      gigaTokenCache = {
-        authKey: rawKey,
-        scope,
-        token: data.access_token,
-        expiresAt: data.expires_at ? Number(data.expires_at) : now + 25 * 60 * 1000
-      };
-      return gigaTokenCache.token;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  function getProviderUrl(provider, settings) {
-    if (provider === 'gigachat' && settings.gigachatUrl?.trim()) {
-      return settings.gigachatUrl.trim();
-    }
-    return PROVIDERS[provider].url;
-  }
 
   function heuristicClassify(text, hasImage, totalChars) {
     if (hasImage) return 'vision';
@@ -241,12 +160,11 @@ window.VibeRouter = (() => {
         const key = settings.keys[c.provider];
         if (!key) continue;
         try {
-          const authKey = c.provider === 'gigachat' ? await resolveGigaChatToken(settings) : key;
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), TIMEOUTS.classifier);
-          const res = await fetch(getProviderUrl(c.provider, settings), {
+          const res = await fetch(PROVIDERS[c.provider].url, {
             method: 'POST',
-            headers: PROVIDERS[c.provider].headers(authKey),
+            headers: PROVIDERS[c.provider].headers(key),
             signal: ctrl.signal,
             body: JSON.stringify({
               model: c.model,
@@ -297,9 +215,8 @@ window.VibeRouter = (() => {
     return out;
   }
 
-  async function streamRequest(candidate, apiKey, messages, onToken, externalSignal, { isVision = false, settings = {} } = {}) {
+  async function streamRequest(candidate, apiKey, messages, onToken, externalSignal, { isVision = false } = {}) {
     const prov = PROVIDERS[candidate.provider];
-    const url = getProviderUrl(candidate.provider, settings);
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
     if (externalSignal) externalSignal.addEventListener('abort', onAbort, { once: true });
@@ -316,7 +233,7 @@ window.VibeRouter = (() => {
     };
 
     try {
-      const res = await fetch(url, {
+      const res = await fetch(prov.url, {
         method: 'POST',
         headers: prov.headers(apiKey),
         signal: ctrl.signal,
@@ -403,14 +320,21 @@ window.VibeRouter = (() => {
 
     if (manual) {
       route = { category: hasImage ? 'vision' : 'manual', via: `model:${manual.provider}` };
-      const baseChain = (CHAINS[hasImage ? 'vision' : 'simple'] || []).filter(
-        (c) => settings.keys[c.provider] && !(c.provider === manual.provider && c.model === manual.model)
-      );
-      if (settings.keys[manual.provider]) {
-        chain = [manual, ...baseChain];
-      } else {
+      if (!settings.keys[manual.provider]) {
         throw new Error(`не задан ключ для провайдера ${PROVIDERS[manual.provider].name} — открой настройки`);
       }
+      const fallback = [];
+      // Если выбрана умная GigaChat 708B — первым фоллбэком ставим быструю 37B
+      if (manual.provider === 'gigachat' && manual.model === 'GigaChat-4-708B-A41B') {
+        fallback.push({ provider: 'gigachat', model: 'GigaChat-4-37B-A4B' });
+      }
+      const baseChain = (CHAINS[hasImage ? 'vision' : 'simple'] || []).filter(
+        (c) =>
+          settings.keys[c.provider] &&
+          !(c.provider === manual.provider && c.model === manual.model) &&
+          !fallback.some((f) => f.provider === c.provider && f.model === c.model)
+      );
+      chain = [manual, ...fallback, ...baseChain];
     } else {
       onStatus?.('подбираю модель...');
       route = await classify(last?.text || '', hasImage, totalChars, settings);
@@ -438,17 +362,13 @@ window.VibeRouter = (() => {
       );
 
       try {
-        const authKey = candidate.provider === 'gigachat'
-          ? await resolveGigaChatToken(settings)
-          : settings.keys[candidate.provider];
-
         const text = await streamRequest(
           candidate,
-          authKey,
+          settings.keys[candidate.provider],
           messages,
           onToken,
           signal,
-          { isVision: allowVision, settings }
+          { isVision: allowVision }
         );
         return {
           text,
