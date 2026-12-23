@@ -35,13 +35,7 @@ window.VibeRouter = (() => {
     groq: [
       { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B' },
       { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (быстрая)' },
-      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
-      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant' },
-      { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', label: 'Llama 4 Maverick 17B' },
-      { id: 'meta-llama/llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout 17B (vision)' },
-      { id: 'qwen/qwen3-32b', label: 'Qwen 3 32B' },
-      { id: 'deepseek-r1-distill-llama-70b', label: 'DeepSeek R1 Distill 70B' },
-      { id: 'gemma2-9b-it', label: 'Gemma 2 9B' }
+      { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B' }
     ],
     openrouter: [
       { id: 'openrouter/free', label: 'OpenRouter Free (auto)' },
@@ -73,14 +67,15 @@ window.VibeRouter = (() => {
   const CHAINS = {
     simple: [
       { provider: 'groq', model: 'openai/gpt-oss-20b' },
+      { provider: 'groq', model: 'qwen/qwen3.8-27b' },
       { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'google', model: 'gemini-3.5-flash-lite' },
-      { provider: 'groq', model: 'llama-3.1-8b-instant' },
       { provider: 'openrouter', model: 'openrouter/free' }
     ],
     code: [
       { provider: 'openrouter', model: 'z-ai/glm-5.3:free' },
       { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'groq', model: 'qwen/qwen3.8-27b' },
       { provider: 'gigachat', model: 'GigaChat-4-708B-A41B' },
       { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'openrouter', model: 'qwen/qwen-2.5-coder-32b-instruct:free' },
@@ -90,10 +85,10 @@ window.VibeRouter = (() => {
     ],
     reasoning: [
       { provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'groq', model: 'qwen/qwen3.8-27b' },
       { provider: 'gigachat', model: 'GigaChat-4-708B-A41B' },
       { provider: 'google', model: 'gemini-3.1-pro-preview' },
-      { provider: 'groq', model: 'deepseek-r1-distill-llama-70b' },
-      { provider: 'groq', model: 'openai/gpt-oss-120b' },
       { provider: 'google', model: 'gemini-2.5-pro' },
       { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
       { provider: 'openrouter', model: 'openrouter/free' }
@@ -109,7 +104,6 @@ window.VibeRouter = (() => {
     vision: [
       { provider: 'google', model: 'gemini-3.8-flash' },
       { provider: 'google', model: 'gemini-2.5-flash' },
-      { provider: 'groq', model: 'meta-llama/llama-4-scout-17b-16e-instruct' },
       { provider: 'openrouter', model: 'nvidia/nemotron-3.5-super-vl:free' },
       { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' }
     ]
@@ -117,9 +111,9 @@ window.VibeRouter = (() => {
 
   const CLASSIFIERS = [
     { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    { provider: 'groq', model: 'qwen/qwen3.8-27b' },
     { provider: 'gigachat', model: 'GigaChat-4-37B-A4B' },
     { provider: 'google', model: 'gemini-3.5-flash-lite' },
-    { provider: 'groq', model: 'llama-3.1-8b-instant' },
     { provider: 'openrouter', model: 'openrouter/free' }
   ];
 
@@ -215,7 +209,7 @@ window.VibeRouter = (() => {
     return out;
   }
 
-  async function streamRequest(candidate, apiKey, messages, onToken, externalSignal, { isVision = false } = {}) {
+  async function streamRequest(candidate, apiKey, messages, onToken, externalSignal, { isVision = false, onReasoning } = {}) {
     const prov = PROVIDERS[candidate.provider];
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
@@ -252,17 +246,21 @@ window.VibeRouter = (() => {
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('text/event-stream') && !res.body) {
         const json = await res.json();
-        const full = json.choices?.[0]?.message?.content || '';
+        const msg = json.choices?.[0]?.message || {};
+        const full = msg.content || '';
+        const reasoning = msg.reasoning_content || msg.reasoning || '';
         gotFirstByte = true;
         clearTimeout(timeout);
+        if (reasoning && onReasoning) onReasoning(reasoning);
         if (full) onToken(full);
-        return full;
+        return { text: full, reasoning };
       }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
       let full = '';
+      let reasoning = '';
 
       while (true) {
         const { value, done } = await reader.read();
@@ -280,7 +278,13 @@ window.VibeRouter = (() => {
           if (!payload || payload === '[DONE]') continue;
           try {
             const parsed = JSON.parse(payload);
-            const delta = parsed.choices?.[0]?.delta?.content;
+            const deltaObj = parsed.choices?.[0]?.delta || {};
+            const rDelta = deltaObj.reasoning_content || deltaObj.reasoning;
+            if (rDelta) {
+              reasoning += rDelta;
+              if (onReasoning) onReasoning(rDelta);
+            }
+            const delta = deltaObj.content;
             if (delta) {
               full += delta;
               onToken(delta);
@@ -291,8 +295,8 @@ window.VibeRouter = (() => {
         }
       }
 
-      if (!full.trim()) throw new Error('пустой ответ от модели');
-      return full;
+      if (!full.trim() && !reasoning.trim()) throw new Error('пустой ответ от модели');
+      return { text: full, reasoning };
     } finally {
       clearTimeout(timeout);
       if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
@@ -309,7 +313,7 @@ window.VibeRouter = (() => {
     return { provider, model };
   }
 
-  async function ask({ history, settings, onStatus, onToken, signal }) {
+  async function ask({ history, settings, onStatus, onToken, onReasoning, signal }) {
     const last = history[history.length - 1];
     const hasImage = Boolean(last?.image);
     const totalChars = history.reduce((acc, m) => acc + (m.text?.length || 0), 0);
@@ -362,16 +366,17 @@ window.VibeRouter = (() => {
       );
 
       try {
-        const text = await streamRequest(
+        const out = await streamRequest(
           candidate,
           settings.keys[candidate.provider],
           messages,
           onToken,
           signal,
-          { isVision: allowVision }
+          { isVision: allowVision, onReasoning }
         );
         return {
-          text,
+          text: out.text,
+          reasoning: out.reasoning || '',
           category: route.category,
           routeVia: route.via,
           provider: candidate.provider,
