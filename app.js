@@ -6,26 +6,44 @@
   const $ = (id) => document.getElementById(id);
   const STORE_SETTINGS = 'vibeai_settings_v1';
   const STORE_CHATS = 'vibeai_chats_v1';
+  const VALID_THEMES = ['dark', 'light', 'purple', 'emerald', 'sunset'];
 
   const els = {
     sidebar: $('sidebar'), overlay: $('sidebarOverlay'), chatList: $('chatList'),
     menuBtn: $('menuBtn'), newChatBtn: $('newChatBtn'), clearChatsBtn: $('clearChatsBtn'),
-    modeSelect: $('modeSelect'), settingsBtn: $('settingsBtn'),
+    modeSelect: $('modeSelect'), modelSelect: $('modelSelect'), settingsBtn: $('settingsBtn'),
     messages: $('messages'), emptyState: $('emptyState'),
     imgWrap: $('imagePreviewWrap'), imgPreview: $('imagePreview'), removeImgBtn: $('removeImageBtn'),
     imgInput: $('imageInput'), attachBtn: $('attachBtn'),
     input: $('promptInput'), sendBtn: $('sendBtn'),
     modal: $('settingsModal'), closeSettingsBtn: $('closeSettingsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
+    themeSelect: $('themeSelect'), liquidToggle: $('liquidToggle'),
     groqKey: $('groqKey'), openrouterKey: $('openrouterKey'), googleKey: $('googleKey'),
+    gigachatKey: $('gigachatKey'), gigachatScope: $('gigachatScope'),
+    gigachatUrl: $('gigachatUrl'), gigachatOAuthUrl: $('gigachatOAuthUrl'),
     systemPrompt: $('systemPrompt'), useAiRouter: $('useAiRouter')
   };
 
-  let settings = loadJson(STORE_SETTINGS, {
-    keys: { groq: '', openrouter: '', google: '' },
+  const defaultSettings = {
+    keys: { groq: '', openrouter: '', google: '', gigachat: '' },
+    gigachatScope: 'GIGACHAT_API_PERS',
+    gigachatUrl: '',
+    gigachatOAuthUrl: '',
     systemPrompt: '',
     useAiRouter: true,
-    mode: 'auto'
-  });
+    mode: 'auto',
+    selectedModel: 'auto',
+    theme: 'dark',
+    liquid: true
+  };
+
+  const loaded = loadJson(STORE_SETTINGS, {});
+  let settings = {
+    ...defaultSettings,
+    ...loaded,
+    keys: { ...defaultSettings.keys, ...(loaded?.keys || {}) }
+  };
+
   let chats = loadJson(STORE_CHATS, []);
   let activeChatId = chats[0]?.id || null;
   let pendingImage = null;
@@ -43,6 +61,40 @@
       const slim = chats.map((c) => ({ ...c, messages: c.messages.map(({ image, ...m }) => m) }));
       try { localStorage.setItem(STORE_CHATS, JSON.stringify(slim)); } catch {}
     }
+  }
+
+  function applyTheme() {
+    const th = VALID_THEMES.includes(settings.theme) ? settings.theme : 'dark';
+    document.documentElement.setAttribute('data-theme', th);
+    document.body.classList.toggle('no-liquid', settings.liquid === false);
+  }
+
+  function populateModels() {
+    if (!els.modelSelect || !window.VibeRouter?.MODEL_CATALOG) return;
+    const catalog = window.VibeRouter.MODEL_CATALOG;
+    const providers = window.VibeRouter.PROVIDERS || {};
+    els.modelSelect.innerHTML = '';
+
+    const autoOpt = document.createElement('option');
+    autoOpt.value = 'auto';
+    autoOpt.textContent = 'модель: авто-подбор';
+    els.modelSelect.appendChild(autoOpt);
+
+    for (const [provKey, models] of Object.entries(catalog)) {
+      const group = document.createElement('optgroup');
+      const hasKey = Boolean(settings.keys?.[provKey]);
+      group.label = `${providers[provKey]?.name || provKey}${hasKey ? ' ✓' : ''}`;
+      for (const m of models) {
+        const opt = document.createElement('option');
+        opt.value = `${provKey}::${m.id}`;
+        opt.textContent = m.label;
+        group.appendChild(opt);
+      }
+      els.modelSelect.appendChild(group);
+    }
+
+    const wanted = settings.selectedModel || 'auto';
+    els.modelSelect.value = [...els.modelSelect.options].some((o) => o.value === wanted) ? wanted : 'auto';
   }
 
   function getActiveChat() {
@@ -165,7 +217,9 @@
   }
 
   function renderAll() {
+    applyTheme();
     els.modeSelect.value = settings.mode || 'auto';
+    populateModels();
     renderChats();
     renderMessages();
   }
@@ -245,7 +299,7 @@
       contentEl.innerHTML = renderMd(botMsg.text);
       fillMeta(metaEl, botMsg.meta);
     } catch (err) {
-      botMsg.text = botMsg.text || `бля, не вышло: ${err.message}`;
+      botMsg.text = botMsg.text || `не вышло: ${err.message}`;
       botMsg.meta = { error: true };
       contentEl.innerHTML = renderMd(botMsg.text);
       fillMeta(metaEl, botMsg.meta);
@@ -261,9 +315,15 @@
   function closeSidebar() { els.sidebar.classList.remove('open'); els.overlay.classList.add('hidden'); }
 
   function openSettings() {
+    els.themeSelect.value = settings.theme || 'dark';
+    els.liquidToggle.checked = settings.liquid !== false;
     els.groqKey.value = settings.keys.groq || '';
     els.openrouterKey.value = settings.keys.openrouter || '';
     els.googleKey.value = settings.keys.google || '';
+    els.gigachatKey.value = settings.keys.gigachat || '';
+    els.gigachatScope.value = settings.gigachatScope || 'GIGACHAT_API_PERS';
+    els.gigachatUrl.value = settings.gigachatUrl || '';
+    els.gigachatOAuthUrl.value = settings.gigachatOAuthUrl || '';
     els.systemPrompt.value = settings.systemPrompt || '';
     els.useAiRouter.checked = settings.useAiRouter !== false;
     els.modal.classList.remove('hidden');
@@ -273,24 +333,53 @@
   els.overlay.onclick = closeSidebar;
   els.newChatBtn.onclick = createChat;
   els.clearChatsBtn.onclick = () => {
-    if (!confirm('снесем все чаты?')) return;
+    if (!confirm('удалить все чаты?')) return;
     chats = []; activeChatId = null; saveState(); renderAll(); closeSidebar();
   };
 
-  els.modeSelect.onchange = () => { settings.mode = els.modeSelect.value; saveState(); };
+  els.modeSelect.onchange = () => {
+    settings.mode = els.modeSelect.value;
+    settings.selectedModel = 'auto';
+    els.modelSelect.value = 'auto';
+    saveState();
+  };
+
+  els.modelSelect.onchange = () => {
+    settings.selectedModel = els.modelSelect.value;
+    saveState();
+  };
+
+  els.themeSelect.onchange = () => {
+    settings.theme = els.themeSelect.value;
+    applyTheme();
+  };
+
+  els.liquidToggle.onchange = () => {
+    settings.liquid = els.liquidToggle.checked;
+    applyTheme();
+  };
+
   els.settingsBtn.onclick = openSettings;
   els.closeSettingsBtn.onclick = () => els.modal.classList.add('hidden');
   els.modal.onclick = (e) => { if (e.target === els.modal) els.modal.classList.add('hidden'); };
 
   els.saveSettingsBtn.onclick = () => {
+    settings.theme = els.themeSelect.value;
+    settings.liquid = els.liquidToggle.checked;
     settings.keys = {
       groq: els.groqKey.value.trim(),
       openrouter: els.openrouterKey.value.trim(),
-      google: els.googleKey.value.trim()
+      google: els.googleKey.value.trim(),
+      gigachat: els.gigachatKey.value.trim()
     };
+    settings.gigachatScope = els.gigachatScope.value;
+    settings.gigachatUrl = els.gigachatUrl.value.trim();
+    settings.gigachatOAuthUrl = els.gigachatOAuthUrl.value.trim();
     settings.systemPrompt = els.systemPrompt.value.trim();
     settings.useAiRouter = els.useAiRouter.checked;
     saveState();
+    applyTheme();
+    populateModels();
     els.modal.classList.add('hidden');
   };
 
