@@ -1,4 +1,4 @@
-const CACHE = 'vibe-ai-v1';
+const CACHE = 'vibe-ai-v2';
 const ASSETS = ['./', './index.html', './styles.css', './router.js', './app.js', './manifest.json'];
 
 self.addEventListener('install', (e) => {
