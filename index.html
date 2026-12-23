@@ -123,32 +123,9 @@
           </label>
 
           <label class="field">
-            <span>GigaChat Authorization Key (или Bearer token)</span>
-            <input type="password" id="gigachatKey" class="input" placeholder="base64 ключ или eyJ..." autocomplete="off">
+            <span>GigaChat API Key (Sber AI Studio)</span>
+            <input type="password" id="gigachatKey" class="input" placeholder="aisk_..." autocomplete="off">
           </label>
-
-          <label class="field">
-            <span>GigaChat Scope</span>
-            <select id="gigachatScope" class="input">
-              <option value="GIGACHAT_API_PERS">GIGACHAT_API_PERS (физлица)</option>
-              <option value="GIGACHAT_API_B2B">GIGACHAT_API_B2B (бизнес)</option>
-              <option value="GIGACHAT_API_CORP">GIGACHAT_API_CORP (корп)</option>
-            </select>
-          </label>
-
-          <details class="advanced-details">
-            <summary>прокси / URL для GigaChat (для браузера)</summary>
-            <div class="advanced-body">
-              <label class="field">
-                <span>Chat Completions URL</span>
-                <input type="text" id="gigachatUrl" class="input" placeholder="https://api.giga.chat/v1/chat/completions" autocomplete="off">
-              </label>
-              <label class="field">
-                <span>OAuth URL</span>
-                <input type="text" id="gigachatOAuthUrl" class="input" placeholder="https://ngw.devices.sberbank.ru:9443/api/v2/oauth" autocomplete="off">
-              </label>
-            </div>
-          </details>
         </div>
 
         <div class="settings-cat-title">роутер и поведение</div>
@@ -164,7 +141,7 @@
           </label>
         </div>
 
-        <p class="hint">ключи лежат только локально в браузере (localStorage). для прямых запросов к GigaChat из браузера может понадобиться CORS-прокси.</p>
+        <p class="hint">ключи лежат только локально в браузере (localStorage). для GigaChat нужен ключ <code>aisk_...</code> из Sber AI Studio (на устройстве может понадобиться сертификат Минцифры / Russian Trusted Root CA).</p>
       </div>
 
       <div class="modal-footer">
