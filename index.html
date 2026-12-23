@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#090b14">
+  <meta name="color-scheme" content="dark light">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="VibeAI">
@@ -12,12 +13,15 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="bg-glow"></div>
+  <div class="liquid-mesh" id="meshBg"></div>
 
   <!-- Боковая панель чатов -->
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <span>чаты</span>
+      <div class="brand-mini">
+        <span class="brand-logo">❖</span>
+        <span>чаты</span>
+      </div>
       <button id="newChatBtn" class="icon-btn" title="новый чат">+</button>
     </div>
     <div id="chatList" class="chat-list"></div>
@@ -29,27 +33,33 @@
 
   <!-- Основной экран -->
   <div class="app">
-    <header class="topbar glass">
-      <button id="menuBtn" class="icon-btn" aria-label="меню">☰</button>
-      <div class="title-wrap">
-        <span class="app-title">VibeAI</span>
-        <select id="modeSelect" class="mode-select" title="режим роутера">
-          <option value="auto">⚡ авто-роутер</option>
-          <option value="simple">💬 simple</option>
-          <option value="code">💻 code</option>
-          <option value="reasoning">🧠 reasoning</option>
-          <option value="long">📄 long</option>
-          <option value="vision">👁️ vision</option>
-        </select>
+    <header class="topbar-wrap">
+      <div class="topbar glass-pill">
+        <button id="menuBtn" class="icon-btn" aria-label="меню">☰</button>
+        <div class="title-wrap">
+          <span class="brand-logo">❖</span>
+          <span class="app-title">VibeAI</span>
+          <select id="modeSelect" class="pill-select" title="режим роутера">
+            <option value="auto">⚡ авто</option>
+            <option value="simple">💬 simple</option>
+            <option value="code">💻 code</option>
+            <option value="reasoning">🧠 reasoning</option>
+            <option value="long">📄 long</option>
+            <option value="vision">👁️ vision</option>
+          </select>
+          <select id="modelSelect" class="pill-select model-select" title="конкретная модель">
+            <option value="auto">модель: авто-подбор</option>
+          </select>
+        </div>
+        <button id="settingsBtn" class="icon-btn" aria-label="настройки">≡</button>
       </div>
-      <button id="settingsBtn" class="icon-btn" aria-label="настройки">⚙️</button>
     </header>
 
     <main id="messages" class="messages">
       <div id="emptyState" class="empty-state">
-        <div class="logo-orb"></div>
+        <div class="logo-orb">❖</div>
         <h2>vibeai router</h2>
-        <p>жми ⚙️ сверху, вбивай ключи (groq / openrouter / google) и пиши чё надо — модель подберётся сама</p>
+        <p>жми ≡ сверху, добавляй ключи (Groq / OpenRouter / Google / GigaChat) и пиши — модель подберётся сама или выбери вручную</p>
       </div>
     </main>
 
@@ -59,7 +69,7 @@
         <button id="removeImageBtn" class="remove-img" aria-label="удалить">×</button>
       </div>
 
-      <div class="composer glass">
+      <div class="composer glass-pill">
         <input type="file" id="imageInput" accept="image/*" hidden>
         <button id="attachBtn" class="icon-btn" title="прикрепить фото">📎</button>
         <textarea id="promptInput" rows="1" placeholder="спрашивай чё угодно..."></textarea>
@@ -72,37 +82,89 @@
   <div id="settingsModal" class="modal hidden">
     <div class="modal-card glass">
       <div class="modal-header">
-        <h3>настройки и ключи</h3>
-        <button id="closeSettingsBtn" class="icon-btn">×</button>
+        <h3>настройки</h3>
+        <button id="closeSettingsBtn" class="icon-btn" aria-label="закрыть">×</button>
       </div>
 
       <div class="modal-body">
-        <label class="field">
-          <span>Groq API Key (быстрый роутер + gpt-oss)</span>
-          <input type="password" id="groqKey" placeholder="gsk_..." autocomplete="off">
-        </label>
+        <div class="settings-cat-title">внешний вид</div>
+        <div class="settings-group">
+          <label class="field">
+            <span>тема liquid glass</span>
+            <select id="themeSelect" class="input">
+              <option value="dark">тёмный космос</option>
+              <option value="light">светлое стекло</option>
+              <option value="purple">неоновый аметист</option>
+              <option value="emerald">изумрудная волна</option>
+              <option value="sunset">закатный рубин</option>
+            </select>
+          </label>
+          <label class="toggle-field">
+            <input type="checkbox" id="liquidToggle" checked>
+            <span>эффект liquid glass (анимированный фон и размытие)</span>
+          </label>
+        </div>
 
-        <label class="field">
-          <span>OpenRouter API Key (фри-имбы + фоллбэк)</span>
-          <input type="password" id="openrouterKey" placeholder="sk-or-v1-..." autocomplete="off">
-        </label>
+        <div class="settings-cat-title">api-ключи провайдеров</div>
+        <div class="settings-group">
+          <label class="field">
+            <span>Groq API Key (быстрый роутер + gpt-oss / llama)</span>
+            <input type="password" id="groqKey" class="input" placeholder="gsk_..." autocomplete="off">
+          </label>
 
-        <label class="field">
-          <span>Google AI Studio Key (Gemini)</span>
-          <input type="password" id="googleKey" placeholder="AIza..." autocomplete="off">
-        </label>
+          <label class="field">
+            <span>OpenRouter API Key (фри-модели + фоллбэк)</span>
+            <input type="password" id="openrouterKey" class="input" placeholder="sk-or-v1-..." autocomplete="off">
+          </label>
 
-        <label class="field">
-          <span>системный промпт (по желанию)</span>
-          <textarea id="systemPrompt" rows="2" placeholder="например: отвечай кратко и по делу на русском"></textarea>
-        </label>
+          <label class="field">
+            <span>Google AI Studio Key (Gemini)</span>
+            <input type="password" id="googleKey" class="input" placeholder="AIza..." autocomplete="off">
+          </label>
 
-        <label class="toggle-field">
-          <input type="checkbox" id="useAiRouter" checked>
-          <span>умный ии-классификатор (иначе только эвристика)</span>
-        </label>
+          <label class="field">
+            <span>GigaChat Authorization Key (или Bearer token)</span>
+            <input type="password" id="gigachatKey" class="input" placeholder="base64 ключ или eyJ..." autocomplete="off">
+          </label>
 
-        <p class="hint">ключи лежат только локально в твоём браузере (localStorage) и никуда на сторону не сливаются.</p>
+          <label class="field">
+            <span>GigaChat Scope</span>
+            <select id="gigachatScope" class="input">
+              <option value="GIGACHAT_API_PERS">GIGACHAT_API_PERS (физлица)</option>
+              <option value="GIGACHAT_API_B2B">GIGACHAT_API_B2B (бизнес)</option>
+              <option value="GIGACHAT_API_CORP">GIGACHAT_API_CORP (корп)</option>
+            </select>
+          </label>
+
+          <details class="advanced-details">
+            <summary>прокси / URL для GigaChat (для браузера)</summary>
+            <div class="advanced-body">
+              <label class="field">
+                <span>Chat Completions URL</span>
+                <input type="text" id="gigachatUrl" class="input" placeholder="https://api.giga.chat/v1/chat/completions" autocomplete="off">
+              </label>
+              <label class="field">
+                <span>OAuth URL</span>
+                <input type="text" id="gigachatOAuthUrl" class="input" placeholder="https://ngw.devices.sberbank.ru:9443/api/v2/oauth" autocomplete="off">
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div class="settings-cat-title">роутер и поведение</div>
+        <div class="settings-group">
+          <label class="field">
+            <span>системный промпт (по желанию)</span>
+            <textarea id="systemPrompt" class="input" rows="2" placeholder="например: отвечай кратко и по делу на русском"></textarea>
+          </label>
+
+          <label class="toggle-field">
+            <input type="checkbox" id="useAiRouter" checked>
+            <span>умный ии-классификатор (иначе только эвристика)</span>
+          </label>
+        </div>
+
+        <p class="hint">ключи лежат только локально в браузере (localStorage). для прямых запросов к GigaChat из браузера может понадобиться CORS-прокси.</p>
       </div>
 
       <div class="modal-footer">
