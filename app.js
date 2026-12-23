@@ -19,16 +19,12 @@
     modal: $('settingsModal'), closeSettingsBtn: $('closeSettingsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
     themeSelect: $('themeSelect'), liquidToggle: $('liquidToggle'),
     groqKey: $('groqKey'), openrouterKey: $('openrouterKey'), googleKey: $('googleKey'),
-    gigachatKey: $('gigachatKey'), gigachatScope: $('gigachatScope'),
-    gigachatUrl: $('gigachatUrl'), gigachatOAuthUrl: $('gigachatOAuthUrl'),
+    gigachatKey: $('gigachatKey'),
     systemPrompt: $('systemPrompt'), useAiRouter: $('useAiRouter')
   };
 
   const defaultSettings = {
     keys: { groq: '', openrouter: '', google: '', gigachat: '' },
-    gigachatScope: 'GIGACHAT_API_PERS',
-    gigachatUrl: '',
-    gigachatOAuthUrl: '',
     systemPrompt: '',
     useAiRouter: true,
     mode: 'auto',
@@ -321,9 +317,6 @@
     els.openrouterKey.value = settings.keys.openrouter || '';
     els.googleKey.value = settings.keys.google || '';
     els.gigachatKey.value = settings.keys.gigachat || '';
-    els.gigachatScope.value = settings.gigachatScope || 'GIGACHAT_API_PERS';
-    els.gigachatUrl.value = settings.gigachatUrl || '';
-    els.gigachatOAuthUrl.value = settings.gigachatOAuthUrl || '';
     els.systemPrompt.value = settings.systemPrompt || '';
     els.useAiRouter.checked = settings.useAiRouter !== false;
     els.modal.classList.remove('hidden');
@@ -372,9 +365,6 @@
       google: els.googleKey.value.trim(),
       gigachat: els.gigachatKey.value.trim()
     };
-    settings.gigachatScope = els.gigachatScope.value;
-    settings.gigachatUrl = els.gigachatUrl.value.trim();
-    settings.gigachatOAuthUrl = els.gigachatOAuthUrl.value.trim();
     settings.systemPrompt = els.systemPrompt.value.trim();
     settings.useAiRouter = els.useAiRouter.checked;
     saveState();
