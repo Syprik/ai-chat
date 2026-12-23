@@ -766,6 +766,92 @@ body.no-liquid .msg.assistant .msg-bubble {
 
 @media (max-width: 560px) {
   .app-title { display: none; }
-  .pill-select { max-width: 110px; font-size: 12px; }
-  .model-select { max-width: 135px; }
+  .pill-select { max-width: 112px; font-size: 12px; padding: 5px 22px 5px 9px; }
+  .model-select { max-width: 142px; }
+}
+
+/* Адаптация под iPhone SE 2 (375x667) и компактные экраны */
+@media (max-width: 400px) {
+  html, body { font-size: 14.5px; }
+
+  .topbar-wrap {
+    padding: calc(env(safe-area-inset-top) + 8px) 8px 4px;
+  }
+  .topbar {
+    gap: 5px;
+    padding: 5px 6px;
+  }
+  .title-wrap {
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+  }
+  .brand-logo { display: none; }
+  .pill-select {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    font-size: 12px;
+    padding: 6px 20px 6px 8px;
+    background-position: right 7px center;
+  }
+  .model-select { flex: 1.35 1 0; }
+
+  .icon-btn, .send-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .messages {
+    padding: 10px 10px 12px;
+    gap: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .msg { max-width: 92%; }
+  .msg.assistant { max-width: 96%; }
+  .msg-bubble {
+    padding: 9px 12px;
+    font-size: 14px;
+    border-radius: 17px;
+  }
+  .msg-img { max-width: 190px; max-height: 190px; }
+
+  .empty-state {
+    padding: 20px 16px;
+    gap: 10px;
+  }
+  .logo-orb { width: 52px; height: 52px; font-size: 22px; }
+  .empty-state h2 { font-size: 19px; }
+  .empty-state p { font-size: 13px; }
+
+  .composer-wrap {
+    padding: 4px 8px calc(env(safe-area-inset-bottom) + 8px);
+    gap: 6px;
+  }
+  .composer {
+    gap: 5px;
+    padding: 5px;
+  }
+  /* 16px предотвращает авто-зум в Safari на iPhone */
+  #promptInput, .input {
+    font-size: 16px;
+  }
+  #promptInput {
+    padding: 6px 4px;
+    max-height: 105px;
+  }
+
+  .modal { padding: 8px; }
+  .modal-card {
+    max-height: 92dvh;
+    border-radius: 20px;
+  }
+  .modal-header { padding: 11px 14px; }
+  .modal-body { padding: 10px 14px; gap: 8px; }
+  .settings-group { padding: 10px 12px; gap: 8px; }
+  .modal-footer { padding: 10px 14px; }
+  .primary-btn { padding: 11px; font-size: 14px; }
+
+  .sidebar { width: 256px; }
 }
