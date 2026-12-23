@@ -110,23 +110,145 @@
     return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
+  function splitThinkTags(text) {
+    let think = '';
+    const clean = String(text || '').replace(/<think>([\s\S]*?)<\/think>/gi, (_, inner) => {
+      think += (think ? '\n\n' : '') + inner.trim();
+      return '';
+    });
+    // Незакрытый тег во время стриминга
+    const openIdx = clean.toLowerCase().indexOf('<think>');
+    if (openIdx !== -1) {
+      think += (think ? '\n\n' : '') + clean.slice(openIdx + 7).trim();
+      return { think, clean: clean.slice(0, openIdx).trim() };
+    }
+    return { think, clean: clean.trim() };
+  }
+
+  function inlineMd(s) {
+    return s
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  }
+
   function renderMd(text) {
     const blocks = [];
-    let html = esc(text).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    let src = esc(text).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = blocks.length;
       blocks.push(`<div class="code-wrap"><div class="code-head"><span>${lang || 'code'}</span><button class="copy-btn" type="button">копировать</button></div><pre><code>${code.replace(/\n$/, '')}</code></pre></div>`);
-      return `@@CODE${idx}@@`;
+      return `\n@@CODE${idx}@@\n`;
     });
 
-    html = html
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
-      .replace(/^### (.+)$/gm, '<strong>$1</strong>')
-      .replace(/^## (.+)$/gm, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
+    const lines = src.split('\n');
+    const out = [];
+    let i = 0;
 
-    return html.replace(/@@CODE(\d+)@@/g, (_, i) => blocks[i]);
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) { i++; continue; }
+
+      if (/^@@CODE(\d+)@@$/.test(trimmed)) {
+        out.push(trimmed);
+        i++;
+        continue;
+      }
+
+      if (/^---+$|^\*\*\*+$/.test(trimmed)) {
+        out.push('<hr class="md-hr">');
+        i++;
+        continue;
+      }
+
+      const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const lvl = Math.min(4, hMatch[1].length + 1);
+        out.push(`<h${lvl} class="md-h">${inlineMd(hMatch[2])}</h${lvl}>`);
+        i++;
+        continue;
+      }
+
+      if (trimmed.startsWith('&gt; ')) {
+        const quote = [];
+        while (i < lines.length && lines[i].trim().startsWith('&gt; ')) {
+          quote.push(inlineMd(lines[i].trim().slice(5)));
+          i++;
+        }
+        out.push(`<blockquote class="md-quote">${quote.join('<br>')}</blockquote>`);
+        continue;
+      }
+
+      if (/^[-*]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${inlineMd(lines[i].trim().replace(/^[-*]\s+/, ''))}</li>`);
+          i++;
+        }
+        out.push(`<ul class="md-list">${items.join('')}</ul>`);
+        continue;
+      }
+
+      if (/^\d+\.\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          items.push(`<li>${inlineMd(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>`);
+          i++;
+        }
+        out.push(`<ol class="md-list">${items.join('')}</ol>`);
+        continue;
+      }
+
+      // Таблица Markdown
+      if (trimmed.includes('|') && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]+\|?$/.test(lines[i + 1].trim())) {
+        const parseRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => inlineMd(c.trim()));
+        const head = parseRow(trimmed);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().includes('|')) {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        out.push(
+          `<div class="md-table-wrap"><table class="md-table"><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+        );
+        continue;
+      }
+
+      const para = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^@@CODE(\d+)@@$/.test(lines[i].trim()) &&
+        !/^(#{1,4})\s+/.test(lines[i].trim()) &&
+        !/^[-*]\s+/.test(lines[i].trim()) &&
+        !/^\d+\.\s+/.test(lines[i].trim()) &&
+        !lines[i].trim().startsWith('&gt; ') &&
+        !/^---+$|^\*\*\*+$/.test(lines[i].trim())
+      ) {
+        para.push(inlineMd(lines[i]));
+        i++;
+      }
+      out.push(`<p class="md-p">${para.join('<br>')}</p>`);
+    }
+
+    return out.join('').replace(/@@CODE(\d+)@@/g, (_, idx) => blocks[idx]);
+  }
+
+  function renderThinkingHtml(reasoning, open = false) {
+    if (!reasoning || !reasoning.trim()) return '';
+    return `<details class="thinking-box"${open ? ' open' : ''}><summary>💭 ход рассуждений</summary><div class="thinking-body">${renderMd(reasoning)}</div></details>`;
+  }
+
+  function renderAssistantBody(m, streaming = false) {
+    const { think, clean } = splitThinkTags(m.text || '');
+    const combinedThink = [m.reasoning || '', think].filter(Boolean).join('\n\n').trim();
+    const thinkHtml = renderThinkingHtml(combinedThink, streaming && !clean);
+    const bodyHtml = clean ? renderMd(clean) : (streaming && combinedThink ? '<p class="md-p md-muted">думаю...</p>' : '');
+    return thinkHtml + bodyHtml;
   }
 
   function makeMsgEl(m) {
@@ -143,7 +265,7 @@
     }
     const content = document.createElement('div');
     content.className = 'msg-text';
-    content.innerHTML = m.role === 'assistant' ? renderMd(m.text || '') : esc(m.text || '').replace(/\n/g, '<br>');
+    content.innerHTML = m.role === 'assistant' ? renderAssistantBody(m, false) : esc(m.text || '').replace(/\n/g, '<br>');
     bubble.appendChild(content);
     wrap.appendChild(bubble);
 
@@ -266,7 +388,7 @@
     els.input.style.height = 'auto';
     clearImage();
 
-    const botMsg = { role: 'assistant', text: '', meta: { status: 'запускаю роутер...' } };
+    const botMsg = { role: 'assistant', text: '', reasoning: '', meta: { status: 'запускаю роутер...' } };
     chat.messages.push(botMsg);
     saveState();
     renderAll();
@@ -284,20 +406,26 @@
         settings,
         signal: abortCtrl.signal,
         onStatus: (status) => fillMeta(metaEl, { status }),
+        onReasoning: (chunk) => {
+          botMsg.reasoning += chunk;
+          contentEl.innerHTML = renderAssistantBody(botMsg, true);
+          els.messages.scrollTop = els.messages.scrollHeight;
+        },
         onToken: (chunk) => {
           botMsg.text += chunk;
-          contentEl.innerHTML = renderMd(botMsg.text);
+          contentEl.innerHTML = renderAssistantBody(botMsg, true);
           els.messages.scrollTop = els.messages.scrollHeight;
         }
       });
       botMsg.text = res.text;
+      botMsg.reasoning = res.reasoning || botMsg.reasoning || '';
       botMsg.meta = res;
-      contentEl.innerHTML = renderMd(botMsg.text);
+      contentEl.innerHTML = renderAssistantBody(botMsg, false);
       fillMeta(metaEl, botMsg.meta);
     } catch (err) {
       botMsg.text = botMsg.text || `не вышло: ${err.message}`;
       botMsg.meta = { error: true };
-      contentEl.innerHTML = renderMd(botMsg.text);
+      contentEl.innerHTML = renderAssistantBody(botMsg, false);
       fillMeta(metaEl, botMsg.meta);
     } finally {
       abortCtrl = null;
